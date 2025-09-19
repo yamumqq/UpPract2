@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Добавление тестовых студентов</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .student-form { margin: 10px 0; padding: 10px; border: 1px solid #ccc; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <h1>Добавление тестовых студентов</h1>
+    
+    <div class="student-form">
+        <h3>Студент 1</h3>
+        <form id="student1" onsubmit="addStudent(event, 1)">
+            <input type="text" name="name" placeholder="Имя" value="Александр" required>
+            <input type="text" name="lastName" placeholder="Фамилия" value="Иванов" required>
+            <input type="text" name="firstName" placeholder="Отчество" value="Петрович" required>
+            <input type="text" name="middleName" placeholder="Доп. имя" value="Александрович" required>
+            <button type="submit">Добавить</button>
+        </form>
+    </div>
+
+    <div class="student-form">
+        <h3>Студент 2</h3>
+        <form id="student2" onsubmit="addStudent(event, 2)">
+            <input type="text" name="name" placeholder="Имя" value="Мария" required>
+            <input type="text" name="lastName" placeholder="Фамилия" value="Петрова" required>
+            <input type="text" name="firstName" placeholder="Отчество" value="Сергеевна" required>
+            <input type="text" name="middleName" placeholder="Доп. имя" value="Мариевна" required>
+            <button type="submit">Добавить</button>
+        </form>
+    </div>
+
+    <div class="student-form">
+        <h3>Студент 3</h3>
+        <form id="student3" onsubmit="addStudent(event, 3)">
+            <input type="text" name="name" placeholder="Имя" value="Дмитрий" required>
+            <input type="text" name="lastName" placeholder="Фамилия" value="Сидоров" required>
+            <input type="text" name="firstName" placeholder="Отчество" value="Андреевич" required>
+            <input type="text" name="middleName" placeholder="Доп. имя" value="Дмитриевич" required>
+            <button type="submit">Добавить</button>
+        </form>
+    </div>
+
+    <div class="student-form">
+        <h3>Студент 4</h3>
+        <form id="student4" onsubmit="addStudent(event, 4)">
+            <input type="text" name="name" placeholder="Имя" value="Анна" required>
+            <input type="text" name="lastName" placeholder="Фамилия" value="Козлова" required>
+            <input type="text" name="firstName" placeholder="Отчество" value="Владимировна" required>
+            <input type="text" name="middleName" placeholder="Доп. имя" value="Анновна" required>
+            <button type="submit">Добавить</button>
+        </form>
+    </div>
+
+    <div class="student-form">
+        <h3>Студент 5</h3>
+        <form id="student5" onsubmit="addStudent(event, 5)">
+            <input type="text" name="name" placeholder="Имя" value="Сергей" required>
+            <input type="text" name="lastName" placeholder="Фамилия" value="Новиков" required>
+            <input type="text" name="firstName" placeholder="Отчество" value="Игоревич" required>
+            <input type="text" name="middleName" placeholder="Доп. имя" value="Сергеевич" required>
+            <button type="submit">Добавить</button>
+        </form>
+    </div>
+
+    <div class="result" id="result"></div>
+
+    <script>
+        function addStudent(event, studentNum) {
+            event.preventDefault();
+            const form = event.target;
+            const formData = new FormData(form);
+            
+            const studentData = {
+                name: formData.get('name'),
+                lastName: formData.get('lastName'),
+                firstName: formData.get('firstName'),
+                middleName: formData.get('middleName')
+            };
+
+            fetch('http://localhost:8080/students/add', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `name=${encodeURIComponent(studentData.name)}&lastName=${encodeURIComponent(studentData.lastName)}&firstName=${encodeURIComponent(studentData.firstName)}&middleName=${encodeURIComponent(studentData.middleName)}`
+            })
+            .then(response => {
+                if (response.ok) {
+                    document.getElementById('result').innerHTML += `<p style="color: green;">✓ Студент ${studentNum} (${studentData.name} ${studentData.lastName}) успешно добавлен!</p>`;
+                    form.reset();
+                } else {
+                    document.getElementById('result').innerHTML += `<p style="color: red;">✗ Ошибка при добавлении студента ${studentNum}</p>`;
+                }
+            })
+            .catch(error => {
+                document.getElementById('result').innerHTML += `<p style="color: red;">✗ Ошибка: ${error.message}</p>`;
+            });
+        }
+
+        // Автоматически добавить всех студентов через 3 секунды
+        setTimeout(() => {
+            document.getElementById('result').innerHTML += '<p style="color: blue;">🔄 Автоматически добавляем всех студентов...</p>';
+            
+            const forms = document.querySelectorAll('form');
+            forms.forEach((form, index) => {
+                setTimeout(() => {
+                    form.dispatchEvent(new Event('submit'));
+                }, index * 1000); // Добавляем с интервалом в 1 секунду
+            });
+        }, 3000);
+    </script>
+</body>
+</html>

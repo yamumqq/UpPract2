@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Управление преподавателями</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .filter-section {
+            background-color: #f8f9fa;
+            border-radius: 0.375rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        .table-responsive {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/">
+                <i class="fas fa-graduation-cap me-2"></i>Журнал
+            </a>
+            <div class="navbar-nav ms-auto">
+                <a class="nav-link" href="/students">Студенты</a>
+                <a class="nav-link" href="/courses">Курсы</a>
+                <a class="nav-link active" href="/teachers">Преподаватели</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-chalkboard-teacher me-2"></i>Управление преподавателями</h2>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTeacherModal">
+                <i class="fas fa-plus me-2"></i>Добавить преподавателя
+            </button>
+        </div>
+
+        <!-- Фильтры и поиск -->
+        <div class="filter-section">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label for="search" class="form-label">Поиск</label>
+                    <input type="text" class="form-control" id="search" name="search" 
+                           th:value="${search}" placeholder="Имя, фамилия или email">
+                </div>
+                <div class="col-md-2">
+                    <label for="department" class="form-label">Факультет</label>
+                    <select class="form-select" id="department" name="department">
+                        <option value="">Все факультеты</option>
+                        <option th:each="dept : ${departments}" 
+                                th:value="${dept}" 
+                                th:text="${dept}"
+                                th:selected="${dept == department}"></option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="position" class="form-label">Должность</label>
+                    <select class="form-select" id="position" name="position">
+                        <option value="">Все должности</option>
+                        <option th:each="pos : ${positions}" 
+                                th:value="${pos}" 
+                                th:text="${pos}"
+                                th:selected="${pos == position}"></option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="degree" class="form-label">Степень</label>
+                    <select class="form-select" id="degree" name="degree">
+                        <option value="">Все степени</option>
+                        <option th:each="deg : ${degrees}" 
+                                th:value="${deg}" 
+                                th:text="${deg}"
+                                th:selected="${deg == degree}"></option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="minExperience" class="form-label">Мин. опыт</label>
+                    <input type="number" class="form-control" id="minExperience" name="minExperience" 
+                           th:value="${minExperience}" min="0">
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-outline-primary d-block w-100">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+            </form>
+            
+            <div class="row mt-3">
+                <div class="col-md-6">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showDeleted" name="showDeleted" 
+                               th:checked="${showDeleted}">
+                        <label class="form-check-label" for="showDeleted">
+                            Показать удаленных преподавателей
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-6 text-end">
+                    <button class="btn btn-danger" onclick="deleteSelected()" id="deleteSelectedBtn" disabled>
+                        <i class="fas fa-trash me-2"></i>Удалить выбранных
+                    </button>
+                    <button class="btn btn-warning" onclick="softDeleteSelected()" id="softDeleteSelectedBtn" disabled>
+                        <i class="fas fa-eye-slash me-2"></i>Скрыть выбранных
+                    </button>
+                    <button class="btn btn-success" onclick="restoreSelected()" id="restoreSelectedBtn" disabled>
+                        <i class="fas fa-undo me-2"></i>Восстановить выбранных
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Таблица преподавателей -->
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead class="table-dark">
+                    <tr>
+                        <th>
+                            <input type="checkbox" id="selectAll" onchange="toggleSelectAll()">
+                        </th>
+                        <th>
+                            <a th:href="@{/teachers(page=${currentPage}, size=${size}, sortBy='lastName', sortDir=${sortBy == 'lastName' && sortDir == 'asc' ? 'desc' : 'asc'}, search=${search}, department=${department}, position=${position}, degree=${degree}, minExperience=${minExperience}, maxExperience=${maxExperience}, showDeleted=${showDeleted})}" 
+                               class="text-white text-decoration-none">
+                                ФИО
+                                <i th:class="${sortBy == 'lastName' ? (sortDir == 'asc' ? 'fas fa-sort-up' : 'fas fa-sort-down') : 'fas fa-sort'}"></i>
+                            </a>
+                        </th>
+                        <th>Email</th>
+                        <th>Телефон</th>
+                        <th>
+                            <a th:href="@{/teachers(page=${currentPage}, size=${size}, sortBy='department', sortDir=${sortBy == 'department' && sortDir == 'asc' ? 'desc' : 'asc'}, search=${search}, department=${department}, position=${position}, degree=${degree}, minExperience=${minExperience}, maxExperience=${maxExperience}, showDeleted=${showDeleted})}" 
+                               class="text-white text-decoration-none">
+                                Факультет
+                                <i th:class="${sortBy == 'department' ? (sortDir == 'asc' ? 'fas fa-sort-up' : 'fas fa-sort-down') : 'fas fa-sort'}"></i>
+                            </a>
+                        </th>
+                        <th>Должность</th>
+                        <th>Степень</th>
+                        <th>Опыт (лет)</th>
+                        <th>Статус</th>
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="teacher : ${teachers}" th:class="${!teacher.active} ? 'table-secondary' : ''">
+                        <td>
+                            <input type="checkbox" class="teacher-checkbox" th:value="${teacher.id}">
+                        </td>
+                        <td th:text="${teacher.fullName}"></td>
+                        <td th:text="${teacher.email}"></td>
+                        <td th:text="${teacher.phone}"></td>
+                        <td th:text="${teacher.department}"></td>
+                        <td th:text="${teacher.position}"></td>
+                        <td th:text="${teacher.degree}"></td>
+                        <td th:text="${teacher.experienceYears}"></td>
+                        <td>
+                            <span th:if="${teacher.active}" class="badge bg-success">Активен</span>
+                            <span th:unless="${teacher.active}" class="badge bg-danger">Удален</span>
+                        </td>
+                        <td>
+                            <div class="btn-group" role="group">
+                                <button class="btn btn-sm btn-outline-primary" 
+                                        th:onclick="'editTeacher(' + ${teacher.id} + ')'">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button th:if="${teacher.active}" class="btn btn-sm btn-outline-warning" 
+                                        th:onclick="'softDeleteTeacher(' + ${teacher.id} + ')'">
+                                    <i class="fas fa-eye-slash"></i>
+                                </button>
+                                <button th:unless="${teacher.active}" class="btn btn-sm btn-outline-success" 
+                                        th:onclick="'restoreTeacher(' + ${teacher.id} + ')'">
+                                    <i class="fas fa-undo"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" 
+                                        th:onclick="'deleteTeacher(' + ${teacher.id} + ')'">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Пагинация -->
+        <nav th:if="${totalPages > 1}">
+            <ul class="pagination justify-content-center">
+                <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                    <a class="page-link" th:href="@{/teachers(page=${currentPage - 1}, size=${size}, sortBy=${sortBy}, sortDir=${sortDir}, search=${search}, department=${department}, position=${position}, degree=${degree}, minExperience=${minExperience}, maxExperience=${maxExperience}, showDeleted=${showDeleted})}">Предыдущая</a>
+                </li>
+                <li class="page-item" th:each="i : ${#numbers.sequence(0, totalPages - 1)}" 
+                    th:classappend="${i == currentPage} ? 'active'">
+                    <a class="page-link" th:href="@{/teachers(page=${i}, size=${size}, sortBy=${sortBy}, sortDir=${sortDir}, search=${search}, department=${department}, position=${position}, degree=${degree}, minExperience=${minExperience}, maxExperience=${maxExperience}, showDeleted=${showDeleted})}" 
+                       th:text="${i + 1}"></a>
+                </li>
+                <li class="page-item" th:classappend="${currentPage == totalPages - 1} ? 'disabled'">
+                    <a class="page-link" th:href="@{/teachers(page=${currentPage + 1}, size=${size}, sortBy=${sortBy}, sortDir=${sortDir}, search=${search}, department=${department}, position=${position}, degree=${degree}, minExperience=${minExperience}, maxExperience=${maxExperience}, showDeleted=${showDeleted})}">Следующая</a>
+                </li>
+            </ul>
+        </nav>
+
+        <div class="text-center">
+            <p class="text-muted">Показано <span th:text="${teachers.size()}"></span> из <span th:text="${totalElements}"></span> преподавателей</p>
+        </div>
+    </div>
+
+    <!-- Модальное окно добавления преподавателя -->
+    <div class="modal fade" id="addTeacherModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Добавить преподавателя</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" action="/teachers/add">
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="firstName" class="form-label">Имя</label>
+                                    <input type="text" class="form-control" id="firstName" name="firstName" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="lastName" class="form-label">Фамилия</label>
+                                    <input type="text" class="form-control" id="lastName" name="lastName" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="middleName" class="form-label">Отчество</label>
+                                    <input type="text" class="form-control" id="middleName" name="middleName">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">Email</label>
+                                    <input type="email" class="form-control" id="email" name="email" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="phone" class="form-label">Телефон</label>
+                                    <input type="tel" class="form-control" id="phone" name="phone">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="department" class="form-label">Факультет</label>
+                                    <select class="form-select" id="department" name="department" required>
+                                        <option value="">Выберите факультет</option>
+                                        <option th:each="dept : ${departments}" th:value="${dept}" th:text="${dept}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="position" class="form-label">Должность</label>
+                                    <select class="form-select" id="position" name="position" required>
+                                        <option value="">Выберите должность</option>
+                                        <option th:each="pos : ${positions}" th:value="${pos}" th:text="${pos}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="degree" class="form-label">Степень</label>
+                                    <select class="form-select" id="degree" name="degree" required>
+                                        <option value="">Выберите степень</option>
+                                        <option th:each="deg : ${degrees}" th:value="${deg}" th:text="${deg}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="experienceYears" class="form-label">Опыт работы (лет)</label>
+                                    <input type="number" class="form-control" id="experienceYears" name="experienceYears" min="0" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="hireDate" class="form-label">Дата приема на работу</label>
+                                    <input type="date" class="form-control" id="hireDate" name="hireDate" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Добавить преподавателя</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно редактирования преподавателя -->
+    <div class="modal fade" id="editTeacherModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Редактировать преподавателя</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="post" action="/teachers/update" id="editTeacherForm">
+                    <div class="modal-body">
+                        <input type="hidden" id="editTeacherId" name="id">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editFirstName" class="form-label">Имя</label>
+                                    <input type="text" class="form-control" id="editFirstName" name="firstName" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editLastName" class="form-label">Фамилия</label>
+                                    <input type="text" class="form-control" id="editLastName" name="lastName" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editMiddleName" class="form-label">Отчество</label>
+                                    <input type="text" class="form-control" id="editMiddleName" name="middleName">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editEmail" class="form-label">Email</label>
+                                    <input type="email" class="form-control" id="editEmail" name="email" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editPhone" class="form-label">Телефон</label>
+                                    <input type="tel" class="form-control" id="editPhone" name="phone">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editDepartment" class="form-label">Факультет</label>
+                                    <select class="form-select" id="editDepartment" name="department" required>
+                                        <option value="">Выберите факультет</option>
+                                        <option th:each="dept : ${departments}" th:value="${dept}" th:text="${dept}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editPosition" class="form-label">Должность</label>
+                                    <select class="form-select" id="editPosition" name="position" required>
+                                        <option value="">Выберите должность</option>
+                                        <option th:each="pos : ${positions}" th:value="${pos}" th:text="${pos}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="mb-3">
+                                    <label for="editDegree" class="form-label">Степень</label>
+                                    <select class="form-select" id="editDegree" name="degree" required>
+                                        <option value="">Выберите степень</option>
+                                        <option th:each="deg : ${degrees}" th:value="${deg}" th:text="${deg}"></option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editExperienceYears" class="form-label">Опыт работы (лет)</label>
+                                    <input type="number" class="form-control" id="editExperienceYears" name="experienceYears" min="0" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editHireDate" class="form-label">Дата найма</label>
+                                    <input type="date" class="form-control" id="editHireDate" name="hireDate" required>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Сохранить изменения</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleSelectAll() {
+            const selectAll = document.getElementById('selectAll');
+            const checkboxes = document.querySelectorAll('.teacher-checkbox');
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = selectAll.checked;
+            });
+            updateActionButtons();
+        }
+
+        function updateActionButtons() {
+            const checkboxes = document.querySelectorAll('.teacher-checkbox:checked');
+            const deleteBtn = document.getElementById('deleteSelectedBtn');
+            const softDeleteBtn = document.getElementById('softDeleteSelectedBtn');
+            const restoreBtn = document.getElementById('restoreSelectedBtn');
+            
+            const hasSelection = checkboxes.length > 0;
+            deleteBtn.disabled = !hasSelection;
+            softDeleteBtn.disabled = !hasSelection;
+            restoreBtn.disabled = !hasSelection;
+        }
+
+        document.querySelectorAll('.teacher-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateActionButtons);
+        });
+
+        function deleteSelected() {
+            const checkboxes = document.querySelectorAll('.teacher-checkbox:checked');
+            const ids = Array.from(checkboxes).map(cb => cb.value);
+            if (confirm('Вы уверены, что хотите удалить выбранных преподавателей?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/multiple-delete';
+                ids.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function softDeleteSelected() {
+            const checkboxes = document.querySelectorAll('.teacher-checkbox:checked');
+            const ids = Array.from(checkboxes).map(cb => cb.value);
+            if (confirm('Вы уверены, что хотите скрыть выбранных преподавателей?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/multiple-soft-delete';
+                ids.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function restoreSelected() {
+            const checkboxes = document.querySelectorAll('.teacher-checkbox:checked');
+            const ids = Array.from(checkboxes).map(cb => cb.value);
+            if (confirm('Вы уверены, что хотите восстановить выбранных преподавателей?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/multiple-restore';
+                ids.forEach(id => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = 'ids';
+                    input.value = id;
+                    form.appendChild(input);
+                });
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function deleteTeacher(id) {
+            if (confirm('Вы уверены, что хотите удалить этого преподавателя?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/delete';
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'id';
+                input.value = id;
+                form.appendChild(input);
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function softDeleteTeacher(id) {
+            if (confirm('Вы уверены, что хотите скрыть этого преподавателя?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/soft-delete';
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'id';
+                input.value = id;
+                form.appendChild(input);
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function restoreTeacher(id) {
+            if (confirm('Вы уверены, что хотите восстановить этого преподавателя?')) {
+                const form = document.createElement('form');
+                form.method = 'post';
+                form.action = '/teachers/restore';
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'id';
+                input.value = id;
+                form.appendChild(input);
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+
+        function editTeacher(id) {
+            // Загружаем данные преподавателя для редактирования
+            fetch(`/teachers/edit/${id}`)
+                .then(response => response.json())
+                .then(teacher => {
+                    // Заполняем форму редактирования
+                    document.getElementById('editTeacherId').value = teacher.id;
+                    document.getElementById('editFirstName').value = teacher.firstName;
+                    document.getElementById('editLastName').value = teacher.lastName;
+                    document.getElementById('editMiddleName').value = teacher.middleName;
+                    document.getElementById('editEmail').value = teacher.email;
+                    document.getElementById('editPhone').value = teacher.phone;
+                    document.getElementById('editDepartment').value = teacher.department;
+                    document.getElementById('editPosition').value = teacher.position;
+                    document.getElementById('editDegree').value = teacher.degree;
+                    document.getElementById('editExperienceYears').value = teacher.experienceYears;
+                    document.getElementById('editHireDate').value = teacher.hireDate;
+                    
+                    // Показываем модальное окно
+                    const modal = new bootstrap.Modal(document.getElementById('editTeacherModal'));
+                    modal.show();
+                })
+                .catch(error => {
+                    console.error('Ошибка при загрузке данных преподавателя:', error);
+                    alert('Ошибка при загрузке данных преподавателя');
+                });
+        }
+    </script>
+</body>
+</html>
+
